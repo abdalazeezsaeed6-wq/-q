@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام أرشيف مكتب التعليم الفني - حضرموت</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
+
+    <style>
+        :root {
+            --primary: #007bff;
+            --secondary: #6c757d;
+            --success: #1e5631;
+            --danger: #800020;
+            --light: #f8f9fa;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background-color: #e9ecef;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 450px;
+            background: white;
+            padding: 20px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            text-align: center;
+        }
+
+        .header { margin-bottom: 20px; }
+        .header h2 { color: var(--primary); margin: 5px 0; }
+        .header p { font-size: 14px; color: #666; }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: 0.3s;
+        }
+
+        .btn-blue { background-color: var(--primary); }
+        .btn-green { background-color: var(--success); }
+        .btn-red { background-color: var(--danger); }
+        .btn-gray { background-color: var(--secondary); }
+
+        .hidden { display: none; }
+
+        .menu-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .user-preview {
+            width: 110px;
+            height: 110px;
+            border: 2px solid var(--primary);
+            border-radius: 50%;
+            margin: 10px auto;
+            background-size: cover;
+            background-position: center;
+        }
+
+        #resultsArea {
+            margin-top: 20px;
+            text-align: right;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .record-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    
+    <div id="loginView">
+        <div class="header">
+            <h2>تسجيل الدخول</h2>
+            <div class="user-preview" style="background-image: url('https://via.placeholder.com/110')"></div>
+        </div>
+        <input type="text" id="username" placeholder="اسم المستخدم">
+        <input type="password" id="password" placeholder="كلمة المرور">
+        <button class="btn btn-blue" onclick="login()">دخول</button>
+    </div>
+
+    <div id="mainView" class="hidden">
+        <div class="header">
+            <h2>مرحباً</h2>
+            <p>أرشيف الصادر والوارد لمكتب التعليم الفني<br>والتدريب المهني م/حضرموت الوادي والصحراء</p>
+        </div>
+        <div class="menu-grid">
+            <button class="btn btn-blue" onclick="showView('saderView')">اضافة صادر</button>
+            <button class="btn btn-blue" onclick="showView('waredView')">اضافة وارد</button>
+            <button class="btn btn-blue" onclick="showView('searchView')">استعلام</button>
+            <button class="btn btn-blue" onclick="showView('adminView')">الإدارة</button>
+            <button class="btn btn-green" style="grid-column: span 2;">اضافة سريعة</button>
+            <button class="btn btn-red" style="grid-column: span 2;" onclick="logout()">تسجيل الخروج</button>
+        </div>
+    </div>
+
+    <div id="saderView" class="hidden">
+        <h3 id="formTitle">إضافة سجل جديد</h3>
+        <input type="text" id="docNum" placeholder="رقم المعاملة">
+        <input type="date" id="docDate">
+        <input type="text" id="docEntity" placeholder="الجهة">
+        <input type="text" id="docSubject" placeholder="الموضوع">
+        <input type="file" id="docFile" accept="image/*">
+        <button class="btn btn-green" onclick="saveData()">حفظ وتوليد باركود</button>
+        <button class="btn btn-gray" onclick="showView('mainView')">رجوع</button>
+    </div>
+
+    <div id="searchView" class="hidden">
+        <h3>البحث في الأرشيف</h3>
+        <input type="text" id="searchKey" placeholder="ادخل الرقم أو الموضوع...">
+        <button class="btn btn-blue" onclick="searchData()">بحث</button>
+        <div id="resultsArea"></div>
+        <button class="btn btn-gray" onclick="showView('mainView')">رجوع</button>
+    </div>
+
+    <div id="adminView" class="hidden">
+        <h3>لوحة التحكم الإدارية</h3>
+        <button class="btn btn-green" onclick="archiveYear()">أرشفة بيانات السنة الحالية</button>
+        <button class="btn btn-red" onclick="clearCurrentYear()">تصفير بيانات السنة (بدء سنة جديدة)</button>
+        <hr>
+        <h4>إضافة مستخدم جديد</h4>
+        <input type="text" id="newUsername" placeholder="الاسم">
+        <input type="password" id="newPassword" placeholder="كلمة المرور">
+        <button class="btn btn-blue" onclick="addUser()">إضافة المستخدم</button>
+        <button class="btn btn-gray" onclick="showView('mainView')">رجوع</button>
+    </div>
+
+</div>
+
+<script>
+    // --- إعدادات Firebase الخاصة بك ---
+    const firebaseConfig = {
+        databaseURL: "https://archive-05400451-default-rtdb.firebaseio.com/",
+        storageBucket: "archive-05400451.appspot.com"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const storage = firebase.storage();
+
+    let currentType = 'sader'; // تحديد النوع افتراضياً
+
+    // --- وظائف التنقل ---
+    function showView(viewId) {
+        document.querySelectorAll('.container > div').forEach(div => div.classList.add('hidden'));
+        document.getElementById(viewId).classList.remove('hidden');
+        if(viewId === 'saderView') currentType = 'sader';
+        if(viewId === 'waredView') {
+            currentType = 'wared';
+            document.getElementById('formTitle').innerText = 'إضافة وارد جديد';
+            document.getElementById('saderView').classList.remove('hidden');
+        }
+    }
+
+    // --- تسجيل الدخول ---
+    function login() {
+        const u = document.getElementById('username').value;
+        const p = document.getElementById('password').value;
+        
+        // التحقق من قاعدة البيانات (جدول users)
+        db.ref('users/' + u).once('value', (snapshot) => {
+            if (snapshot.exists() && snapshot.val().password === p) {
+                showView('mainView');
+            } else {
+                alert("بيانات الدخول غير صحيحة");
+            }
+        });
+    }
+
+    // --- حفظ البيانات والصور ---
+    async function saveData() {
+        const file = document.getElementById('docFile').files[0];
+        if(!file) return alert("يرجى اختيار صورة الوثيقة");
+
+        const id = document.getElementById('docNum').value;
+        const year = new Date().getFullYear();
+        
+        // 1. رفع الصورة أولاً
+        const storageRef = storage.ref(`documents/${year}/${id}`);
+        await storageRef.put(file);
+        const url = await storageRef.getDownloadURL();
+
+        // 2. حفظ البيانات في Realtime Database
+        const data = {
+            num: id,
+            date: document.getElementById('docDate').value,
+            entity: document.getElementById('docEntity').value,
+            subject: document.getElementById('docSubject').value,
+            img: url,
+            year: year
+        };
+
+        db.ref(`records/${year}/${currentType}/${id}`).set(data).then(() => {
+            alert("تم الحفظ بنجاح!");
+            showView('mainView');
+        });
+    }
+
+    // --- البحث ---
+    function searchData() {
+        const key = document.getElementById('searchKey').value;
+        const year = new Date().getFullYear();
+        const resultsArea = document.getElementById('resultsArea');
+        resultsArea.innerHTML = "جاري البحث...";
+
+        db.ref(`records/${year}/sader`).orderByChild('num').equalTo(key).once('value', snapshot => {
+            resultsArea.innerHTML = "";
+            snapshot.forEach(child => {
+                const d = child.val();
+                resultsArea.innerHTML += `
+                    <div class="record-item">
+                        <b>رقم:</b> ${d.num} | <b>الموضوع:</b> ${d.subject} <br>
+                        <a href="${d.img}" target="_blank">عرض الصورة</a>
+                    </div>`;
+            });
+        });
+    }
+
+    // --- الإدارة: أرشفة السنة ---
+    function archiveYear() {
+        const year = new Date().getFullYear();
+        db.ref(`records/${year}`).once('value', snapshot => {
+            db.ref(`archive_history/${year}`).set(snapshot.val()).then(() => {
+                alert("تم نقل كافة بيانات السنة إلى الأرشيف التاريخي بنجاح");
+            });
+        });
+    }
+
+    function clearCurrentYear() {
+        if(confirm("تحذير: سيتم حذف بيانات السنة الحالية من الموقع الرئيسي، هل أنت متأكد؟")) {
+            const year = new Date().getFullYear();
+            db.ref(`records/${year}`).remove();
+            alert("تم تصفير البيانات بنجاح.");
+        }
+    }
+
+    function addUser() {
+        const u = document.getElementById('newUsername').value;
+        const p = document.getElementById('newPassword').value;
+        db.ref('users/' + u).set({password: p}).then(() => alert("تم إضافة المستخدم"));
+    }
+
+    function logout() { location.reload(); }
+</script>
+
+</body>
+</html>
