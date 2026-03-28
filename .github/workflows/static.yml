@@ -1,43 +1,290 @@
-# Simple workflow for deploying static content to GitHub Pages
-name: Deploy static content to Pages
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام أرشيف مكتب التعليم الفني - حضرموت</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
 
-on:
-  # Runs on pushes targeting the default branch
-  push:
-    branches: ["main"]
+    <style>
+        :root {
+            --primary: #007bff;
+            --success: #1e5631;
+            --danger: #800020;
+            --gray: #6c757d;
+            --white: #ffffff;
+        }
 
-  # Allows you to run this workflow manually from the Actions tab
-  workflow_dispatch:
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+        .app-container {
+            width: 100%;
+            max-width: 420px;
+            background: var(--white);
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            text-align: center;
+        }
 
-# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
-# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
+        .header h2 { color: var(--primary); margin-bottom: 5px; }
+        .header p { font-size: 13px; color: #666; margin-bottom: 20px; }
 
-jobs:
-  # Single deploy job since we're just deploying
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          # Upload entire repository
-          path: '.'
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            box-sizing: border-box;
+            font-size: 15px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-size: 17px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: 0.2s;
+        }
+
+        .btn-blue { background-color: var(--primary); }
+        .btn-green { background-color: var(--success); }
+        .btn-red { background-color: var(--danger); }
+        .btn-gray { background-color: var(--gray); }
+        .btn:active { transform: scale(0.98); }
+
+        .hidden { display: none; }
+
+        .menu-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .user-img {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            border: 3px solid var(--primary);
+            margin: 0 auto 15px;
+            background-image: url('https://via.placeholder.com/100');
+            background-size: cover;
+        }
+
+        #searchResults {
+            margin-top: 15px;
+            text-align: right;
+            border-top: 1px solid #eee;
+        }
+
+        .result-card {
+            background: #f9f9f9;
+            padding: 10px;
+            margin-top: 10px;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+
+    <div id="loginView">
+        <div class="header">
+            <div class="user-img"></div>
+            <h2>تسجيل الدخول</h2>
+        </div>
+        <input type="text" id="loginUser" placeholder="اسم المستخدم">
+        <input type="password" id="loginPass" placeholder="كلمة المرور">
+        <button class="btn btn-blue" onclick="handleLogin()">دخول</button>
+        <p style="margin-top:15px; font-size:14px; color:var(--primary); cursor:pointer;" onclick="showView('regView')">إضافة حساب جديد</p>
+    </div>
+
+    <div id="regView" class="hidden">
+        <h3>إنشاء حساب جديد</h3>
+        <input type="text" id="regUser" placeholder="اسم المستخدم الجديد">
+        <input type="password" id="regPass" placeholder="كلمة المرور الجديدة">
+        <button class="btn btn-green" onclick="registerAccount()">حفظ كلمة السر</button>
+        <button class="btn btn-gray" onclick="showView('loginView')">رجوع</button>
+    </div>
+
+    <div id="mainView" class="hidden">
+        <div class="header">
+            <h2>مرحباً</h2>
+            <p>أرشيف الصادر والوارد - مكتب التعليم الفني</p>
+        </div>
+        <div class="menu-grid">
+            <button class="btn btn-blue" onclick="openForm('sader')">اضافة صادر</button>
+            <button class="btn btn-blue" onclick="openForm('wared')">اضافة وارد</button>
+            <button class="btn btn-blue" onclick="showView('searchView')">استعلام</button>
+            <button class="btn btn-blue" onclick="showView('adminView')">الإدارة</button>
+            <button class="btn btn-green" style="grid-column: span 2;">اضافة سريعة</button>
+            <button class="btn btn-red" style="grid-column: span 2;" onclick="logout()">تسجيل الخروج</button>
+        </div>
+    </div>
+
+    <div id="formView" class="hidden">
+        <h3 id="formTitle">إضافة سجل</h3>
+        <input type="text" id="docId" placeholder="رقم المعاملة">
+        <input type="date" id="docDate">
+        <input type="text" id="docEntity" placeholder="الجهة">
+        <input type="text" id="docSubject" placeholder="الموضوع">
+        <input type="file" id="docPhoto" accept="image/*">
+        <button class="btn btn-green" onclick="submitData()">حفظ البيانات</button>
+        <button class="btn btn-gray" onclick="showView('mainView')">إلغاء</button>
+    </div>
+
+    <div id="searchView" class="hidden">
+        <h3>بحث في الأرشيف</h3>
+        <input type="text" id="searchKey" placeholder="ادخل رقم المعاملة...">
+        <button class="btn btn-blue" onclick="runSearch()">بحث الآن</button>
+        <div id="searchResults"></div>
+        <button class="btn btn-gray" onclick="showView('mainView')">رجوع</button>
+    </div>
+
+    <div id="adminView" class="hidden">
+        <h3>إدارة النظام</h3>
+        <p>تغيير بيانات الحساب الحالية:</p>
+        <input type="text" id="upUser" placeholder="اسم المستخدم الجديد">
+        <input type="password" id="upPass" placeholder="كلمة المرور الجديدة">
+        <button class="btn btn-blue" onclick="updateAccount()">تحديث حسابي</button>
+        <hr>
+        <button class="btn btn-red" onclick="archiveAndReset()">تصفير بيانات السنة (أرشفة)</button>
+        <button class="btn btn-gray" onclick="showView('mainView')">رجوع</button>
+    </div>
+
+</div>
+
+<script>
+    // --- ربط Firebase ---
+    const firebaseConfig = {
+        databaseURL: "https://archive-05400451-default-rtdb.firebaseio.com/",
+        storageBucket: "archive-05400451.appspot.com"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const storage = firebase.storage();
+
+    let activeType = ''; 
+
+    // --- نظام التنقل ---
+    function showView(id) {
+        document.querySelectorAll('.app-container > div').forEach(v => v.classList.add('hidden'));
+        document.getElementById(id).classList.remove('hidden');
+    }
+
+    function openForm(type) {
+        activeType = type;
+        document.getElementById('formTitle').innerText = type === 'sader' ? 'إضافة صادر جديد' : 'إضافة وارد جديد';
+        showView('formView');
+    }
+
+    // --- البرمجيات الوظيفية ---
+
+    function registerAccount() {
+        const u = document.getElementById('regUser').value;
+        const p = document.getElementById('regPass').value;
+        if(!u || !p) return alert("أكمل البيانات");
+        db.ref('users/' + u).set({password: p}).then(() => {
+            alert("تم الحفظ! سجل دخولك الآن");
+            showView('loginView');
+        });
+    }
+
+    function handleLogin() {
+        const u = document.getElementById('loginUser').value;
+        const p = document.getElementById('loginPass').value;
+        db.ref('users/' + u).once('value', snap => {
+            if(snap.exists() && snap.val().password === p) showView('mainView');
+            else alert("خطأ في البيانات");
+        });
+    }
+
+    async function submitData() {
+        const id = document.getElementById('docId').value;
+        const file = document.getElementById('docPhoto').files[0];
+        if(!id || !file) return alert("الرقم والصورة مطلوبان");
+
+        const year = new Date().getFullYear();
+        // رفع الصورة
+        const ref = storage.ref(`docs/${year}/${id}`);
+        await ref.put(file);
+        const url = await ref.getDownloadURL();
+
+        // حفظ النص
+        const data = {
+            num: id,
+            date: document.getElementById('docDate').value,
+            entity: document.getElementById('docEntity').value,
+            subject: document.getElementById('docSubject').value,
+            img: url
+        };
+
+        db.ref(`data/${year}/${activeType}/${id}`).set(data).then(() => {
+            alert("تم الأرشفة بنجاح");
+            showView('mainView');
+        });
+    }
+
+    function runSearch() {
+        const key = document.getElementById('searchKey').value;
+        const year = new Date().getFullYear();
+        const area = document.getElementById('searchResults');
+        area.innerHTML = "جاري البحث...";
+
+        db.ref(`data/${year}/sader/${key}`).once('value', snap => {
+            area.innerHTML = "";
+            if(snap.exists()) {
+                const d = snap.val();
+                area.innerHTML = `<div class="result-card">
+                    <b>الموضوع:</b> ${d.subject} <br>
+                    <a href="${d.img}" target="_blank">فتح الوثيقة</a>
+                </div>`;
+            } else {
+                area.innerHTML = "لم يتم العثور على نتائج";
+            }
+        });
+    }
+
+    function updateAccount() {
+        const u = document.getElementById('upUser').value;
+        const p = document.getElementById('upPass').value;
+        db.ref('users/' + u).set({password: p}).then(() => alert("تم التحديث"));
+    }
+
+    function archiveAndReset() {
+        if(confirm("هل تريد تصفير بيانات السنة الحالية ونقلها للأرشيف؟")) {
+            const year = new Date().getFullYear();
+            db.ref(`data/${year}`).once('value', snap => {
+                db.ref(`archive_history/${year}`).set(snap.val()).then(() => {
+                    db.ref(`data/${year}`).remove();
+                    alert("تمت العملية بنجاح");
+                });
+            });
+        }
+    }
+
+    function logout() { location.reload(); }
+</script>
+
+</body>
+</html>
